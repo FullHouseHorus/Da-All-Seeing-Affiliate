@@ -82,102 +82,106 @@ router.get(
 );
 
 /**
- * Request a payout
+ * Request a payout — manual Cash App only.
+ *
+ * Approves the caller's pending commissions and returns the Cash App
+ * instructions (amount + $cashtag). NOTHING is paid by this step: the
+ * commissions move to "approved" and stay there until someone confirms
+ * the Cash App payment with its receipt id via POST /payout/confirm.
+ * There is no automated payout — no API can push money to a $cashtag.
  */
 router.post(
   "/payout",
   authMiddleware,
   async (req: AuthRequest, res: Response) => {
     try {
-      const { amount, method } = req.body;
+      const { amount } = req.body;
 
-      if (!amount || !method) {
-        return res
-          .status(400)
-          .json({ error: "Amount and payment method are required" });
-      }
-
-      // Approve commissions for payment
-      const approvalResult = await CommissionService.approveCommissionsForPayment(
-        req.userId || "",
-        amount
-      );
-
-      if (!approvalResult.approved) {
-        return res.status(400).json({ error: "Failed to approve commissions" });
-      }
-
-      // Get user payment method
       const user = await UserModel.findById(req.userId);
-
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
-
-      let destination = "";
-
-      switch (method) {
-        case "cashapp":
-          destination = user.cashAppTag || "";
-          break;
-        case "applepay":
-          destination = user.applePayEmail || "";
-          break;
-        default:
-          destination = user.email;
-      }
-
-      if (!destination) {
+      if (!user.cashAppTag) {
         return res.status(400).json({
-          error: `No ${method} account configured. Please update your payment methods.`,
+          error: "No Cash App tag configured. Please update your payment methods.",
         });
       }
 
-      // Process payment
-      const paymentResult = await PaymentService.processPayment({
+      const result = await PaymentService.requestManualPayout({
         userId: req.userId || "",
-        amount: approvalResult.totalAmount,
-        method: method as "cashapp" | "applepay" | "stripe",
-        destination,
+        cashAppTag: user.cashAppTag,
+        amount: typeof amount === "number" ? amount : undefined,
       });
-
-      if (!paymentResult.success) {
-        return res.status(500).json({
-          error: "Payment processing failed",
-          details: paymentResult.error,
-        });
+      if (!result.success || !result.payout) {
+        return res.status(400).json({ error: result.error || "Payout request failed." });
       }
 
       res.json({
-        message: "Payout processed successfully",
-        payout: {
-          amount: approvalResult.totalAmount,
-          method,
-          transactionId: paymentResult.transactionId,
-        },
+        message: "Payout requested — NOT paid yet. Send the money in Cash App, then confirm it.",
+        payout: result.payout,
       });
     } catch (error) {
       console.error("Payout error:", error);
-      res.status(500).json({ error: "Failed to process payout" });
+      res.status(500).json({ error: "Failed to request payout" });
     }
   }
 );
 
 /**
- * Check payout status
+ * Confirm a payout AFTER the Cash App payment was actually sent.
+ * Body: { commissionIds: string[], transactionId: string }.
+ * transactionId is the Cash App receipt/transaction id — required. Only
+ * commissions in "approved" status for this user are marked "paid", and
+ * only if every listed id qualifies; otherwise nothing is marked paid.
+ */
+router.post(
+  "/payout/confirm",
+  authMiddleware,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { commissionIds, transactionId } = req.body;
+      const result = await PaymentService.confirmManualPayout(
+        req.userId || "",
+        commissionIds,
+        transactionId,
+        req.userId || ""
+      );
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      res.json({
+        message: "Payout confirmed.",
+        paidCount: result.paidCount,
+        transactionId,
+      });
+    } catch (error) {
+      console.error("Payout confirm error:", error);
+      res.status(500).json({ error: "Failed to confirm payout" });
+    }
+  }
+);
+
+/**
+ * Check payout status — looks up commissions by their Cash App
+ * transaction id. Manual payouts have no payment-intent to query; the
+ * commission records are the source of truth.
  */
 router.get(
   "/payout/:transactionId",
   authMiddleware,
   async (req: AuthRequest, res: Response) => {
     try {
-      const status = await PaymentService.checkPaymentStatus(
+      const commissions = await PaymentService.getPayoutByTransactionId(
         req.params.transactionId
       );
-
+      if (commissions.length === 0) {
+        return res.status(404).json({ error: "No payout found for that transaction id." });
+      }
       res.json({
         transactionId: req.params.transactionId,
-        status,
+        status: "paid",
+        paidCount: commissions.length,
+        totalAmount: commissions.reduce((sum, c) => sum + c.amount, 0),
       });
     } catch (error) {
       console.error("Status check error:", error);

@@ -33,6 +33,9 @@ export interface Commission {
   status: "pending" | "approved" | "paid";
   paymentMethod: "cashapp" | "applepay" | "stripe";
   transactionId?: string;
+  // External order id from the sale webhook, for idempotent commission
+  // creation. New commissions are always paid by manual Cash App payout.
+  orderId?: string;
   createdAt?: Date;
   paidAt?: Date;
 }
@@ -59,6 +62,9 @@ export interface Dashboard {
 export interface PaymentRequest {
   userId: string;
   amount: number;
-  method: "cashapp" | "applepay" | "stripe";
+  // Manual Cash App payout only. There is no API that pushes money to a
+  // $cashtag — the old "applepay"/"stripe" paths faked payouts and were
+  // deleted Nov 30, 2026. See src/services/PaymentService.ts.
+  method: "cashapp";
   destination: string;
 }

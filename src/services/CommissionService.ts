@@ -7,23 +7,32 @@ import { Commission } from "../types";
 
 export class CommissionService {
   /**
-   * Create commission when a sale is made
+   * Create commission when a sale is made. `orderId` is the seller's order
+   * id from the sale webhook — when given, a duplicate delivery of the same
+   * webhook returns the existing commission instead of creating a second one.
    */
   static async createCommission(
     userId: string,
     affiliateLinkId: string,
     saleAmount: number,
-    commissionRate: number = 0.1
+    commissionRate: number = 0.1,
+    orderId?: string
   ): Promise<Commission | null> {
     try {
+      if (orderId) {
+        const existing = await CommissionModel.findOne({ orderId });
+        if (existing) return existing as Commission;
+      }
+
       const commissionAmount = saleAmount * commissionRate;
 
       const commission = new CommissionModel({
         userId,
         affiliateLinkId,
         amount: commissionAmount,
-        paymentMethod: "stripe",
+        paymentMethod: "cashapp",
         status: "pending",
+        orderId: orderId || null,
       });
 
       await commission.save();
@@ -197,7 +206,7 @@ export class CommissionService {
         affiliateLinkId: "referral_bonus",
         amount: bonusAmount,
         status: "pending",
-        paymentMethod: "stripe",
+        paymentMethod: "cashapp",
       });
 
       return true;

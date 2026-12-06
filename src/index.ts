@@ -10,6 +10,7 @@ import redirectRoutes from "./routes/redirect";
 import productsRoutes from "./routes/products";
 import discountsRoutes from "./routes/discounts";
 import socialRoutes from "./routes/social";
+import webhooksRoutes from "./routes/webhooks";
 
 // Import scheduler
 import { SocialMediaScheduler } from "./scheduler/socialMediaScheduler";
@@ -56,6 +57,7 @@ app.use("/api/products", productsRoutes);
 app.use("/api/discounts", discountsRoutes);
 app.use("/api/social", socialRoutes);
 app.use("/go", redirectRoutes);
+app.use("/api/webhooks", webhooksRoutes);
 
 // Scheduler status
 app.get("/scheduler/status", (req, res) => {
@@ -100,7 +102,7 @@ const startServer = async () => {
       console.log(`💳 Commission Tracking: http://localhost:${PORT}/api/commissions/earnings`);
       console.log(`📱 Social Media Auto-Post: http://localhost:${PORT}/api/social`);
       console.log(`\n📄 Schedule Status: http://localhost:${PORT}/scheduler/status`);
-      console.log(`\n🌟 Active Hours: 4:00 AM - 11:59 PM (20 hours/day)");
+      console.log(`\n🌟 Active Hours: 4:00 AM - 11:59 PM (20 hours/day)`);
       console.log(`😴 Maintenance: 12:00 AM - 3:59 AM\n`);
     });
   } catch (error) {
@@ -109,6 +111,9 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
 
+export { app };
 export default app;

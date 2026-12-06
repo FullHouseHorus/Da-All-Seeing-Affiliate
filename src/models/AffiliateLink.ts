@@ -44,7 +44,7 @@ const affiliateLinkSchema = new Schema<AffiliateLink>(
   }
 );
 
-affilitateLinkSchema.index({ userId: 1, createdAt: -1 });
+affiliateLinkSchema.index({ userId: 1, createdAt: -1 });
 
 export default mongoose.model<AffiliateLink>(
   "AffiliateLink",

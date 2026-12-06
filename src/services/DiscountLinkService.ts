@@ -205,14 +205,14 @@ export class DiscountLinkService {
 
       await order.save();
 
-      // Create commission record
+      // Create commission record (paid later by manual Cash App payout)
       if (discountLink.userId) {
         const commission = new CommissionModel({
           userId: discountLink.userId,
           affiliateLinkId: discountLink._id?.toString(),
           amount: affiliateCommission,
           status: "pending",
-          paymentMethod: "stripe",
+          paymentMethod: "cashapp",
         });
         await commission.save();
       }

@@ -32,6 +32,11 @@ const commissionSchema = new Schema<Commission>(
       type: String,
       default: null,
     },
+    orderId: {
+      type: String,
+      default: null,
+      index: true,
+    },
     paidAt: {
       type: Date,
       default: null,
@@ -43,5 +48,6 @@ const commissionSchema = new Schema<Commission>(
 );
 
 commissionSchema.index({ userId: 1, status: 1, createdAt: -1 });
+commissionSchema.index({ orderId: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model<Commission>("Commission", commissionSchema);
