@@ -244,7 +244,38 @@ Authorization: Bearer <token>
 
 ## Deployment
 
-Needs a Node host and MongoDB (local or Atlas). Set `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, and `SALE_WEBHOOK_SECRET` in the environment. There is no one-click deploy configured.
+### Vercel (serverless)
+
+The API runs on Vercel as a single serverless function. `api/index.ts`
+wraps the Express app from `src/index.ts`, and `vercel.json` rewrites
+every route to it. Pushes to `main` auto-deploy (the three Vercel
+projects watch this branch).
+
+Set these in the Vercel project — Settings → Environment Variables —
+for Production (and Preview if you test there):
+- `MONGODB_URI` — Atlas connection string (required; without it every
+  database route answers 503 and only `/health` works).
+- `JWT_SECRET` — long random value.
+- `SALE_WEBHOOK_SECRET` — long random value; the sale webhook refuses
+  to run without it.
+- `NODE_ENV=production` (optional; defaults are fine).
+
+One honest limit: the hourly social-media scheduler does not run on
+Vercel — serverless functions are ephemeral, and node-schedule needs a
+persistent process. That feature is untested and needs real
+Facebook/Instagram tokens anyway. Everything else — links, commissions,
+the sale webhook, manual Cash App payouts — works exactly as on a Node
+host. If the scheduler is ever wanted for real, move the API to a Node
+host (below) or trigger the posting check from a Vercel Cron hitting an
+HTTP endpoint.
+
+### Node host (Render / Railway / VPS)
+
+Needs a Node host and MongoDB (local or Atlas). Set `NODE_ENV=production`,
+`MONGODB_URI`, `JWT_SECRET`, and `SALE_WEBHOOK_SECRET` in the environment,
+then `npm ci && npm run build && npm start`. This is the only path where
+the hourly social scheduler actually runs. There is no one-click deploy
+configured.
 
 ---
 
